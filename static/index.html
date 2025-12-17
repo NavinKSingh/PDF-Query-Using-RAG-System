@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Query Assistant</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #0a0a0a;
+            color: #e5e7eb;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Upload Page */
+        .upload-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+            background: linear-gradient(135deg, #1a1a1a 0%, #000000 100%);
+        }
+
+        .upload-box {
+            background: #0f0f0f;
+            padding: 50px;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+            border: 1px solid #1f1f1f;
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+            animation: fadeInScale 0.6s ease;
+        }
+
+        @keyframes fadeInScale {
+            from {
+                opacity: 0;
+                transform: scale(0.9);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .upload-box h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #f9fafb;
+            margin-bottom: 12px;
+        }
+
+        .upload-box p {
+            color: #9ca3af;
+            margin-bottom: 30px;
+            font-size: 1rem;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 20px;
+            border: 2px dashed #2d2d2d;
+            border-radius: 12px;
+            background: #1a1a1a;
+            color: #9ca3af;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.95rem;
+        }
+
+        input[type="file"]:hover {
+            border-color: #667eea;
+            background: #252525;
+        }
+
+        input[type="file"].success {
+            border: 2px solid #48bb78;
+            background: #1a2e1a;
+            animation: successPulse 0.6s ease;
+        }
+
+        @keyframes successPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+
+        .status-message {
+            margin-top: 20px;
+            padding: 14px 20px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            display: none;
+            animation: slideDown 0.4s ease;
+        }
+
+        .status-message.visible {
+            display: block;
+        }
+
+        .status-message.uploading {
+            background: #2d2416;
+            color: #fbbf24;
+            border: 1px solid #3d3420;
+        }
+
+        .status-message.success {
+            background: #1a2e1a;
+            color: #4ade80;
+            border: 1px solid #2d4a2d;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid rgba(251, 191, 36, 0.3);
+            border-top-color: #fbbf24;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Chat Page */
+        .chat-container {
+            display: none;
+            height: 100vh;
+            flex-direction: column;
+            background: #0a0a0a;
+        }
+
+        .chat-container.active {
+            display: flex;
+        }
+
+        .chat-header {
+            background: #0f0f0f;
+            padding: 16px 24px;
+            border-bottom: 1px solid #1f1f1f;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .chat-header h1 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #f9fafb;
+        }
+
+        .back-button {
+            background: #1a1a1a;
+            border: 1px solid #2d2d2d;
+            color: #e5e7eb;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .back-button:hover {
+            background: #252525;
+            border-color: #3d3d3d;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            background: #0a0a0a;
+        }
+
+        .message {
+            display: flex;
+            gap: 16px;
+            animation: messageSlide 0.4s ease;
+            max-width: 800px;
+        }
+
+        @keyframes messageSlide {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+
+        .message-avatar {
+            min-width: 50px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            font-weight: 700;
+            flex-shrink: 0;
+            letter-spacing: 0.3px;
+            text-transform: uppercase;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .message.user .message-avatar {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-size: 0.75rem;
+        }
+
+        .message.assistant .message-avatar {
+            background: linear-gradient(135deg, #10a37f 0%, #0d8a6a 100%);
+            color: white;
+            font-size: 0.6rem;
+            line-height: 1.2;
+            text-align: center;
+            padding: 4px;
+        }
+
+        .message-content {
+            background: #1a1a1a;
+            padding: 16px 20px;
+            border-radius: 16px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+            border: 1px solid #2d2d2d;
+            line-height: 1.6;
+            color: #e5e7eb;
+        }
+
+        .message.user .message-content {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+        }
+
+        .message.generating .message-content {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-style: italic;
+            color: #9ca3af;
+        }
+
+        .generating-spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #2d2d2d;
+            border-top-color: #10a37f;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        .message-sources {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #2d2d2d;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.85rem;
+            font-style: italic;
+            color: #10a37f;
+            line-height: 1.8;
+        }
+
+        .message-sources-title {
+            font-weight: 600;
+            color: #48bb78;
+            margin-bottom: 6px;
+            font-size: 0.9rem;
+        }
+
+        .message-sources ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .message-sources li {
+            padding-left: 18px;
+            position: relative;
+            margin-bottom: 4px;
+        }
+
+        .message-sources li:before {
+            content: "📄";
+            position: absolute;
+            left: 0;
+            font-size: 0.75rem;
+        }
+
+        .chat-input-container {
+            padding: 20px 24px;
+            background: #0f0f0f;
+            border-top: 1px solid #1f1f1f;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .chat-input-wrapper {
+            max-width: 800px;
+            margin: 0 auto;
+            position: relative;
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+        }
+
+        .chat-input {
+            flex: 1;
+            padding: 14px 20px;
+            border: 1px solid #2d2d2d;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-family: inherit;
+            resize: none;
+            min-height: 52px;
+            max-height: 200px;
+            transition: all 0.2s ease;
+            background: #1a1a1a;
+            color: #e5e7eb;
+        }
+
+        .chat-input:focus {
+            outline: none;
+            border-color: #667eea;
+            background: #1f1f1f;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+        }
+
+        .chat-input::placeholder {
+            color: #6b7280;
+        }
+
+        .send-button {
+            padding: 14px 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            height: 52px;
+            min-width: 100px;
+        }
+
+        .send-button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .send-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #6b7280;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .empty-state-icon {
+            font-size: 4rem;
+            margin-bottom: 16px;
+        }
+
+        .empty-state h2 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #9ca3af;
+            margin-bottom: 8px;
+        }
+
+        .empty-state p {
+            font-size: 1rem;
+            color: #6b7280;
+        }
+
+        /* Scrollbar */
+        .chat-messages::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .chat-messages::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: #2d2d2d;
+            border-radius: 4px;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb:hover {
+            background: #3d3d3d;
+        }
+
+        @media (max-width: 768px) {
+            .upload-box {
+                padding: 30px 20px;
+            }
+
+            .chat-messages {
+                padding: 16px;
+            }
+
+            .chat-input-container {
+                padding: 16px;
+            }
+
+            .message {
+                max-width: 100%;
+            }
+
+            .send-button {
+                min-width: 80px;
+            }
+
+            .chat-header {
+                padding: 12px 16px;
+            }
+
+            .back-button {
+                padding: 6px 12px;
+                font-size: 0.85rem;
+            }
+
+            .message-avatar {
+                min-width: 45px;
+                width: 45px;
+                height: 45px;
+                font-size: 0.65rem;
+            }
+
+            .message.assistant .message-avatar {
+                font-size: 0.55rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Upload Page -->
+    <div class="upload-container" id="uploadPage">
+        <div class="upload-box">
+            <h1>📄 PDF Query Assistant</h1>
+            <p>Upload your PDF document to get started</p>
+            
+            <div class="file-input-wrapper">
+                <input type="file" id="fileInput" accept=".pdf">
+            </div>
+            
+            <div class="status-message" id="uploadStatus"></div>
+        </div>
+    </div>
+
+    <!-- Chat Page -->
+    <div class="chat-container" id="chatPage">
+        <div class="chat-header">
+            <h1>📄 PDF Query Assistant</h1>
+            <button class="back-button" id="backButton">
+                ← New Upload
+            </button>
+        </div>
+        
+        <div class="chat-messages" id="chatMessages">
+            <div class="empty-state">
+                <div class="empty-state-icon">💬</div>
+                <h2>Ready to answer your questions</h2>
+                <p>Ask anything about your uploaded document</p>
+            </div>
+        </div>
+        
+        <div class="chat-input-container">
+            <div class="chat-input-wrapper">
+                <textarea 
+                    class="chat-input" 
+                    id="chatInput" 
+                    placeholder="Ask a question about your document..."
+                    rows="1"
+                ></textarea>
+                <button class="send-button" id="sendButton">Send</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let uploading = false;
+        const uploadPage = document.getElementById('uploadPage');
+        const chatPage = document.getElementById('chatPage');
+        const fileInput = document.getElementById('fileInput');
+        const uploadStatus = document.getElementById('uploadStatus');
+        const chatMessages = document.getElementById('chatMessages');
+        const chatInput = document.getElementById('chatInput');
+        const sendButton = document.getElementById('sendButton');
+        const backButton = document.getElementById('backButton');
+
+        // Auto-resize textarea
+        chatInput.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = Math.min(this.scrollHeight, 200) + 'px';
+        });
+
+        backButton.addEventListener('click', () => {
+            // Reset chat
+            chatMessages.innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-state-icon">💬</div>
+                    <h2>Ready to answer your questions</h2>
+                    <p>Ask anything about your uploaded document</p>
+                </div>
+            `;
+            
+            // Reset upload page
+            fileInput.value = '';
+            fileInput.classList.remove('success');
+            uploadStatus.className = 'status-message';
+            uploadStatus.innerHTML = '';
+            
+            // Switch pages
+            chatPage.classList.remove('active');
+            uploadPage.style.display = 'flex';
+            
+            uploading = false;
+            sendButton.disabled = false;
+        });
+
+        // File upload handler
+        fileInput.addEventListener('change', async (e) => {
+            if (uploading) return;
+
+            const file = e.target.files[0];
+            if (!file) return;
+
+            uploading = true;
+            sendButton.disabled = true;
+
+            showUploadStatus('uploading', '⏳ Uploading & indexing PDF...');
+
+            const success = await uploadPDF(file);
+            if (!success) {
+                showUploadStatus('error', '❌ Upload failed. Please try again.');
+                uploading = false;
+                fileInput.value = '';
+                return;
+            }
+
+            await waitForIndex();
+            
+            // Show success and green border
+            fileInput.classList.add('success');
+            showUploadStatus('success', '✅ PDF indexed successfully! Opening chat...');
+
+            // Wait a moment then switch to chat page
+            setTimeout(() => {
+                uploadPage.style.display = 'none';
+                chatPage.classList.add('active');
+                chatInput.focus();
+                uploading = false;
+                sendButton.disabled = false;
+            }, 1500);
+        });
+
+        function showUploadStatus(type, message) {
+            uploadStatus.className = 'status-message visible ' + type;
+            uploadStatus.innerHTML = type === 'uploading' 
+                ? `<span class="spinner"></span>${message}` 
+                : message;
+        }
+
+        async function uploadPDF(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData,
+                });
+                return response.ok;
+            } catch (error) {
+                console.error('Upload error:', error);
+                return false;
+            }
+        }
+
+        async function waitForIndex() {
+            while (true) {
+                try {
+                    const response = await fetch('/status');
+                    const data = await response.json();
+                    if (data.status === 'ready') break;
+                } catch (error) {
+                    console.error('Status check error:', error);
+                }
+                await new Promise((resolve) => setTimeout(resolve, 3000));
+            }
+        }
+
+        // Send message handler
+        async function sendMessage() {
+            const question = chatInput.value.trim();
+            if (!question || sendButton.disabled) return;
+
+            // Clear input
+            chatInput.value = '';
+            chatInput.style.height = 'auto';
+
+            // Remove empty state if exists
+            const emptyState = chatMessages.querySelector('.empty-state');
+            if (emptyState) {
+                emptyState.remove();
+            }
+
+            // Add user message
+            addMessage('user', question);
+            
+            const generatingMsg = addGeneratingMessage();
+            
+            sendButton.disabled = true;
+
+            try {
+                const response = await fetch('/ask', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question }),
+                });
+
+                const data = await response.json();
+                
+                generatingMsg.remove();
+                
+                addMessage('assistant', data.answer, data.sources);
+                
+            } catch (error) {
+                generatingMsg.remove();
+                addMessage('assistant', 'Sorry, I encountered an error. Please try again.');
+            }
+
+            sendButton.disabled = false;
+            chatInput.focus();
+        }
+
+        function addMessage(role, content, sources = null) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role}`;
+            
+            const avatar = document.createElement('div');
+            avatar.className = 'message-avatar';
+            avatar.textContent = role === 'user' ? 'You' : 'UMAV AI';
+            
+            const messageContent = document.createElement('div');
+            messageContent.className = 'message-content';
+            messageContent.textContent = content;
+            
+            // <CHANGE> Group sources by filename and combine pages into single line
+            if (sources && sources.length > 0) {
+                const sourcesDiv = document.createElement('div');
+                sourcesDiv.className = 'message-sources';
+                
+                const sourcesTitle = document.createElement('div');
+                sourcesTitle.className = 'message-sources-title';
+                sourcesTitle.textContent = 'Sources:';
+                sourcesDiv.appendChild(sourcesTitle);
+                
+                // Group sources by filename
+                const groupedSources = {};
+                sources.forEach((src) => {
+                    const filename = src.source;
+                    const page = src.page !== null ? src.page + 1 : null;
+                    
+                    if (!groupedSources[filename]) {
+                        groupedSources[filename] = [];
+                    }
+                    if (page !== null) {
+                        groupedSources[filename].push(page);
+                    }
+                });
+                
+                // Create single line for each file with comma-separated pages
+                const sourcesList = document.createElement('ul');
+                Object.keys(groupedSources).forEach((filename) => {
+                    const pages = groupedSources[filename];
+                    const listItem = document.createElement('li');
+                    
+                    if (pages.length > 0) {
+                        const pageText = pages.length === 1 ? 'page' : 'page';
+                        listItem.textContent = `${filename} (${pageText} ${pages.join(', ')})`;
+                    } else {
+                        listItem.textContent = filename;
+                    }
+                    
+                    sourcesList.appendChild(listItem);
+                });
+                sourcesDiv.appendChild(sourcesList);
+                
+                messageContent.appendChild(sourcesDiv);
+            }
+            // </CHANGE>
+            
+            messageDiv.appendChild(avatar);
+            messageDiv.appendChild(messageContent);
+            
+            chatMessages.appendChild(messageDiv);
+            
+            // Scroll to bottom
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            return messageDiv;
+        }
+
+        function addGeneratingMessage() {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message assistant generating';
+            
+            const avatar = document.createElement('div');
+            avatar.className = 'message-avatar';
+            avatar.textContent = 'UMAV AI';
+            
+            const messageContent = document.createElement('div');
+            messageContent.className = 'message-content';
+            messageContent.innerHTML = '<span class="generating-spinner"></span>Generating response...';
+            
+            messageDiv.appendChild(avatar);
+            messageDiv.appendChild(messageContent);
+            
+            chatMessages.appendChild(messageDiv);
+            
+            // Scroll to bottom
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            return messageDiv;
+        }
+
+        // Event listeners
+        sendButton.addEventListener('click', sendMessage);
+        
+        chatInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+    </script>
+</body>
+</html>
